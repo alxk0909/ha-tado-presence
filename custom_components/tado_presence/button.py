@@ -1,10 +1,11 @@
-"""Button to push the current presence to tado."""
+"""Buttons to set tado by hand or push the real presence."""
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import TadoPresenceConfigEntry
+from .const import AWAY, HOME
 
 
 async def async_setup_entry(
@@ -12,21 +13,34 @@ async def async_setup_entry(
     entry: TadoPresenceConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Add the button."""
-    async_add_entities([SyncButton(entry)])
+    """Add the buttons."""
+    async_add_entities(
+        [
+            PresenceButton(entry, "sync", "sync now", "mdi:sync", None),
+            PresenceButton(entry, "set_home", "set home", "mdi:home", HOME),
+            PresenceButton(entry, "set_away", "set away", "mdi:home-export-outline", AWAY),
+        ]
+    )
 
 
-class SyncButton(ButtonEntity):
-    """Send the current presence now (one API call)."""
+class PresenceButton(ButtonEntity):
+    """Send a presence now (one API call)."""
 
-    _attr_name = "Tado presence sync now"
-    _attr_icon = "mdi:home-export-outline"
-
-    def __init__(self, entry: TadoPresenceConfigEntry) -> None:
-        """Initialise."""
+    def __init__(
+        self,
+        entry: TadoPresenceConfigEntry,
+        key: str,
+        name: str,
+        icon: str,
+        presence: str | None,
+    ) -> None:
+        """Initialise; presence None means the real presence."""
         self._manager = entry.runtime_data
-        self._attr_unique_id = f"{entry.unique_id}_sync"
+        self._presence = presence
+        self._attr_unique_id = f"{entry.unique_id}_{key}"
+        self._attr_name = f"Tado presence {name}"
+        self._attr_icon = icon
 
     async def async_press(self) -> None:
         """Send now."""
-        await self._manager.async_sync_now()
+        await self._manager.async_send_now(self._presence)

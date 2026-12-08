@@ -62,6 +62,8 @@ class PresenceManager:
         self.entry = entry
         self.last_sent: str | None = None
         self.last_error: str | None = None
+        # True while a manual choice differs from the real presence.
+        self.manual = False
         self._calls: list[float] = []
         self._failures = 0
         self._not_before = 0.0
@@ -84,6 +86,7 @@ class PresenceManager:
         if data := await self._store.async_load():
             self.last_sent = data["last_sent"]
             self._calls = data["calls"]
+            self.manual = data.get("manual", False)
         self._unsubs = [
             async_track_state_change_event(
                 self.hass, self.entry.options[CONF_PERSONS], self._person_changed
@@ -135,7 +138,11 @@ class PresenceManager:
             listener()
 
     def _data(self) -> dict:
-        return {"last_sent": self.last_sent, "calls": self._calls}
+        return {
+            "last_sent": self.last_sent,
+            "calls": self._calls,
+            "manual": self.manual,
+        }
 
     @callback
     def _save_refresh_token(self, token: str) -> None:
@@ -173,7 +180,12 @@ class PresenceManager:
         if self._stopped or not self.hass.is_running:
             return
         desired = self.desired()
-        if desired is None or desired == self.last_sent:
+        if self.manual and desired == self.last_sent:
+            # Presence caught up with the manual choice: automatic from here on.
+            self.manual = False
+            self._store.async_delay_save(self._data, 1)
+            self._notify()
+        if desired is None or desired == self.last_sent or self.manual:
             self._clear_timer()
             return
         if desired == self._pending:
@@ -201,7 +213,7 @@ class PresenceManager:
         # Presence may have changed while sending, or a retry may be needed.
         self._evaluate()
 
-    async def _send(self, presence: str) -> bool:
+    async def _send(self, presence: str, manual: bool = False) -> bool:
         """Make one attempt to set presence. Caller holds the lock."""
         if self.calls_24h >= MAX_CALLS_PER_DAY:
             self._not_before = self._calls[0] + DAY + 1
@@ -223,12 +235,14 @@ class PresenceManager:
             self._not_before = time.time() + delay
             # tado may have applied it even though the reply got lost.
             self.last_sent = None
+            self.manual = False
             self._fail(str(err))
         else:
             ok = True
             self._failures = 0
             self._not_before = 0.0
             self.last_sent = presence
+            self.manual = manual
             self.last_error = None
             _LOGGER.info("Set tado to %s", presence)
         await self._store.async_save(self._data())
@@ -242,13 +256,18 @@ class PresenceManager:
         self.last_error = message
         self._notify()
 
-    async def async_sync_now(self) -> None:
-        """Send the current presence now, even if tado should already have it."""
+    async def async_send_now(self, presence: str | None = None) -> None:
+        """Send a manual choice, or the real presence if none is given."""
         async with self._lock:
-            if (desired := self.desired()) is None:
-                raise HomeAssistantError("Presence of the selected persons is unknown")
+            desired = self.desired()
+            if presence is None:
+                if desired is None:
+                    raise HomeAssistantError(
+                        "Presence of the selected persons is unknown"
+                    )
+                presence = desired
             self._clear_timer()
-            ok = await self._send(desired)
+            ok = await self._send(presence, manual=presence != desired)
         self._evaluate()
         if not ok:
             raise HomeAssistantError(f"Could not update tado: {self.last_error}")

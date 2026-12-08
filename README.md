@@ -32,8 +32,9 @@ There is no polling: each Home/Away change is normally one API call. Failed call
 
 ## Entities
 
-- `sensor.tado_presence_sent`: the last state tado accepted, with recent API calls and the last error as attributes.
-- `button.tado_presence_sync_now`: sends the current state right away (one call).
+- `sensor.tado_presence_sent`: the last state tado accepted, with recent API calls, the last error and whether a manual choice is active as attributes.
+- `button.tado_presence_set_home` and `button.tado_presence_set_away`: set tado by hand (one call). The choice holds until the real presence matches it; after that, syncing is automatic again.
+- `button.tado_presence_sync_now`: sends the real presence right away and ends a manual choice (one call).
 
 ## Tests
 

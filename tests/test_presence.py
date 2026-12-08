@@ -148,6 +148,73 @@ async def test_expired_login_reauth(hass, entry, aioclient_mock, freezer):
     assert puts(aioclient_mock) == ["AWAY"]
 
 
+async def press(hass, name):
+    await hass.services.async_call(
+        "button", "press", {"entity_id": f"button.tado_presence_{name}"}, blocking=True
+    )
+
+
+def override(hass):
+    return hass.states.get("sensor.tado_presence_sent").attributes["manual_override"]
+
+
+async def test_manual_away_while_home(hass, entry, aioclient_mock, freezer):
+    await press(hass, "set_away")
+    assert override(hass)
+    await advance(hass, freezer, hours=5)
+    hass.states.async_set("person.a", "unknown")
+    await advance(hass, freezer, hours=1)
+    hass.states.async_set("person.a", "home")
+    await advance(hass, freezer, hours=1)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await advance(hass, freezer, hours=1)
+    assert override(hass)
+    assert puts(aioclient_mock) == ["HOME", "AWAY"]
+    # leaving matches the choice, so coming back is automatic again
+    hass.states.async_set("person.a", "not_home")
+    await advance(hass, freezer, hours=1)
+    assert not override(hass)
+    assert puts(aioclient_mock) == ["HOME", "AWAY"]
+    hass.states.async_set("person.a", "home")
+    await advance(hass, freezer, seconds=2)
+    assert puts(aioclient_mock) == ["HOME", "AWAY", "HOME"]
+
+
+async def test_manual_home_before_arriving(hass, entry, aioclient_mock, freezer):
+    hass.states.async_set("person.a", "not_home")
+    await advance(hass, freezer, minutes=11)
+    await press(hass, "set_home")
+    await advance(hass, freezer, hours=1)
+    hass.states.async_set("person.a", "home")
+    await advance(hass, freezer, hours=1)
+    assert puts(aioclient_mock) == ["HOME", "AWAY", "HOME"]
+    hass.states.async_set("person.a", "not_home")
+    await advance(hass, freezer, minutes=11)
+    assert puts(aioclient_mock) == ["HOME", "AWAY", "HOME", "AWAY"]
+
+
+async def test_sync_now_ends_manual(hass, entry, aioclient_mock, freezer):
+    await press(hass, "set_away")
+    await press(hass, "sync_now")
+    assert not override(hass)
+    await advance(hass, freezer, hours=1)
+    assert puts(aioclient_mock) == ["HOME", "AWAY", "HOME"]
+
+
+async def test_failed_manual_returns_to_automatic(hass, entry, aioclient_mock, freezer):
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(f"{AUTH}/token", json=TOKEN)
+    aioclient_mock.put(PUT, status=500)
+    with pytest.raises(HomeAssistantError):
+        await press(hass, "set_away")
+    assert not override(hass)
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(f"{AUTH}/token", json=TOKEN)
+    aioclient_mock.put(PUT, status=204)
+    await advance(hass, freezer, minutes=2)
+    assert puts(aioclient_mock) == ["HOME"]
+
+
 def mock_login(mock):
     mock.post(
         f"{AUTH}/device_authorize",

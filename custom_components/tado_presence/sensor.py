@@ -45,8 +45,9 @@ class SentPresenceSensor(SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """Return call count (as of the last update) and last error."""
+        """Return override, call count (as of the last update) and last error."""
         return {
+            "manual_override": self._manager.manual,
             "api_calls_24h": self._manager.calls_24h,
             "last_error": self._manager.last_error,
         }
