@@ -1,0 +1,54 @@
+{
+  "config": {
+    "step": {
+      "login": {
+        "title": "Log in to tado",
+        "description": "1. Open [this tado login page]({url}) and log in.\n2. Check that it shows the code **{code}** and approve it.\n3. Come back here and press Submit.\n\nThe link is valid for 5 minutes."
+      },
+      "reauth_confirm": {
+        "title": "Log in to tado again",
+        "description": "The tado login has expired. Press Submit to get a new login link."
+      },
+      "settings": {
+        "title": "Presence settings",
+        "description": "Tado is set to Home when at least one of these persons is home, and to Away when all of them are away.",
+        "data": {
+          "home_id": "Tado home",
+          "persons": "Persons",
+          "away_delay": "Wait before setting Away",
+          "home_delay": "Wait before setting Home"
+        }
+      }
+    },
+    "error": {
+      "not_approved": "The login is not approved yet. Finish it on the tado page, then press Submit.",
+      "login_expired": "That link has expired. Use the new link above.",
+      "rate_limited": "Tado's daily API limit is used up. Try again tomorrow.",
+      "cannot_connect": "Could not reach tado. Press Submit to try again."
+    },
+    "abort": {
+      "already_configured": "This tado home is already set up.",
+      "cannot_connect": "Could not reach tado. Try again later.",
+      "no_homes": "This tado account has no homes.",
+      "reauth_successful": "Logged in to tado again.",
+      "wrong_account": "This tado account does not have access to the configured home."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Presence settings",
+        "data": {
+          "persons": "Persons",
+          "away_delay": "Wait before setting Away",
+          "home_delay": "Wait before setting Home"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "sent": { "state": { "home": "Home", "away": "Away" } }
+    }
+  }
+}

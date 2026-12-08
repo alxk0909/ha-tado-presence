@@ -1,0 +1,13 @@
+{
+  "domain": "tado_presence",
+  "name": "Tado Presence Sync",
+  "codeowners": ["@alxk0909"],
+  "config_flow": true,
+  "dependencies": ["person"],
+  "documentation": "https://github.com/alxk0909/ha-tado-presence",
+  "integration_type": "service",
+  "iot_class": "assumed_state",
+  "issue_tracker": "https://github.com/alxk0909/ha-tado-presence/issues",
+  "requirements": [],
+  "version": "1.0.0"
+}
